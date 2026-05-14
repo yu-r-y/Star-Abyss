@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>星渊模拟体</title>
+    
+    <!-- ==================== PWA 核心支持 ==================== -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="星渊模拟体">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#06060f">
+    <meta name="apple-touch-icon" href="icon-192.png">
+    
+    <!-- ==================== 样式不变，保持原版星空 ==================== -->
+    <style>
+        :root {
+            --bg-deep: #06060f;
+            --bg-navy: #0a0c1f;
+            --purple-deep: #1a0a2e;
+            --purple-mid: #2d1b4e;
+            --star-blue: #6e8efb;
+            --star-purple: #a78bfa;
+            --star-pink: #f0abfc;
+            --star-white: #e8e6f0;
+            --glow-soft: rgba(139, 120, 255, 0.3);
+            --glow-bright: rgba(180, 150, 255, 0.6);
+            --text-primary: #d4cff0;
+            --text-secondary: #9b8ec4;
+            /* 适配 iOS 安全区域 */
+            --safe-area-top: env(safe-area-inset-top, 0px);
+            --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+            --safe-area-left: env(safe-area-inset-left, 0px);
+            --safe-area-right: env(safe-area-inset-right, 0px);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+            background: radial-gradient(ellipse at 50% 40%, #0f0c24 0%, #080714 35%, #04040d 70%, #020208 100%);
+            cursor: default;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            position: relative;
+            /* 保证内容不被刘海屏遮挡 */
+            padding-top: var(--safe-area-top);
+            padding-bottom: var(--safe-area-bottom);
+            padding-left: var(--safe-area-left);
+            padding-right: var(--safe-area-right);
+        }
+
+        /* ============ Canvas 星空背景层 ============ */
+        #starCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* ============ 星云光斑装饰 ============ */
+        .nebula-glow {
+            position: fixed;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 0;
+            filter: blur(80px);
+            opacity: 0.35;
+            animation: nebulaBreathe 8s ease-in-out infinite;
+        }
+        .nebula-glow.glow-1 {
+            width: 420px;
+            height: 420px;
+            background: radial-gradient(circle, rgba(100, 70, 200, 0.5) 0%, transparent 70%);
+            top: -120px;
+            left: -100px;
+            animation-delay: 0s;
+        }
+        .nebula-glow.glow-2 {
+            width: 350px;
+            height: 350px;
+            background: radial-gradient(circle, rgba(60, 40, 140, 0.45) 0%, transparent 70%);
+            bottom: -100px;
+            right: -80px;
+            animation-delay: 3s;
+            animation-duration: 10s;
+        }
+        .nebula-glow.glow-3 {
+            width: 250px;
+            height: 250px;
+            background: radial-gradient(circle, rgba(180, 130, 220, 0.3) 0%, transparent 70%);
+            top: 50%;
+            left: 55%;
+            animation-delay: 5s;
+            animation-duration: 12s;
+            opacity: 0.22;
+        }
+
+        @keyframes nebulaBreathe {
+            0%,
+            100% {
+                transform: scale(1);
+                opacity: 0.3;
+            }
+            30% {
+                transform: scale(1.15);
+                opacity: 0.45;
+            }
+            60% {
+                transform: scale(0.92);
+                opacity: 0.25;
+            }
+            85% {
+                transform: scale(1.06);
+                opacity: 0.38;
+            }
+        }
+
+        /* ============ 十字星装饰 ============ */
+        .cross-star-decoration {
+            position: fixed;
+            z-index: 1;
+            pointer-events: none;
+            animation: starFloat 6s ease-in-out infinite;
+        }
+        .cross-star-decoration.star-1 {
+            top: 8%;
+            right: 12%;
+            width: 48px;
+            height: 48px;
+            animation-delay: 0s;
+        }
+        .cross-star-decoration.star-2 {
+            bottom: 15%;
+            left: 8%;
+            width: 32px;
+            height: 32px;
+            animation-delay: 2.5s;
+            opacity: 0.7;
+        }
+        .cross-star-decoration.star-3 {
+            top: 35%;
+            left: 18%;
+            width: 22px;
+            height: 22px;
+            animation-delay: 4s;
+            opacity: 0.55;
+        }
+
+        @keyframes starFloat {
+            0%,
+            100% {
+                transform: translateY(0) rotate(0deg) scale(1);
+            }
+            20% {
+                transform: translateY(-18px) rotate(72deg) scale(1.08);
+            }
+            40% {
+                transform: translateY(-6px) rotate(144deg) scale(0.94);
+            }
+            60% {
+                transform: translateY(-22px) rotate(216deg) scale(1.04);
+            }
+            80% {
+                transform: translateY(-10px) rotate(288deg) scale(0.96);
+            }
+        }
+
+        .cross-star-svg {
+            width: 100%;
+            height: 100%;
+            animation: crossStarRotate 20s linear infinite;
+            filter: drop-shadow(0 0 12px rgba(180, 150, 240, 0.7));
+        }
+
+        @keyframes crossStarRotate {
+            0% {
+                transform: rotate(0deg);
+            }
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* ============ 标题标识 ============ */
+        .title-brand {
+            position: fixed;
+            top: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 2;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            opacity: 0.75;
+            transition: opacity 0.8s ease;
+            /* 避开顶部安全区域 */
+            margin-top: var(--safe-area-top);
+        }
+        .title-brand .brand-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #c4b5fd;
+            box-shadow: 0 0 14px 4px rgba(180, 150, 240, 0.7);
+            animation: dotPulse 2.5s ease-in-out infinite;
+        }
+        .title-brand .brand-text {
+            font-size: 15px;
+            letter-spacing: 3px;
+            color: #c4b5fd;
+            text-shadow: 0 0 20px rgba(160, 130, 230, 0.5);
+            font-weight: 300;
+        }
+        @keyframes dotPulse {
+            0%,
+            100% {
+                box-shadow: 0 0 10px 3px rgba(180, 150, 240, 0.5);
+            }
+            50% {
+                box-shadow: 0 0 22px 8px rgba(200, 170, 255, 0.9);
+            }
+        }
+
+        /* ============ 浮动光粒 ============ */
+        .floating-particle {
+            position: fixed;
+            pointer-events: none;
+            z-index: 0;
+            border-radius: 50%;
+            background: #d4c5f8;
+            box-shadow: 0 0 6px 2px rgba(180, 160, 230, 0.6);
+            animation: particleDrift linear infinite;
+        }
+        .floating-particle.p1 {
+            width: 3px;
+            height: 3px;
+            top: 20%;
+            left: 10%;
+            animation-duration: 14s;
+            animation-delay: 0s;
+            opacity: 0.7;
+        }
+        .floating-particle.p2 {
+            width: 2px;
+            height: 2px;
+            top: 60%;
+            left: 75%;
+            animation-duration: 18s;
+            animation-delay: 3s;
+            opacity: 0.55;
+        }
+        .floating-particle.p3 {
+            width: 4px;
+            height: 4px;
+            top: 40%;
+            left: 30%;
+            animation-duration: 16s;
+            animation-delay: 6s;
+            opacity: 0.6;
+            background: #f0c8f8;
+            box-shadow: 0 0 8px 3px rgba(220, 170, 240, 0.5);
+        }
+        .floating-particle.p4 {
+            width: 2.5px;
+            height: 2.5px;
+            top: 75%;
+            left: 50%;
+            animation-duration: 20s;
+            animation-delay: 1s;
+            opacity: 0.5;
+        }
+        .floating-particle.p5 {
+            width: 3px;
+            height: 3px;
+            top: 15%;
+            left: 60%;
+            animation-duration: 17s;
+            animation-delay: 8s;
+            opacity: 0.65;
+            background: #b8c8ff;
+            box-shadow: 0 0 7px 2px rgba(150, 170, 240, 0.55);
+        }
+
+        @keyframes particleDrift {
+            0% {
+                transform: translate(0, 0) scale(1);
+                opacity: 0.5;
+            }
+            10% {
+                transform: translate(30px, -50px) scale(1.6);
+                opacity: 0.9;
+            }
+            25% {
+                transform: translate(-20px, -100px) scale(0.7);
+                opacity: 0.3;
+            }
+            40% {
+                transform: translate(45px, -160px) scale(1.4);
+                opacity: 0.75;
+            }
+            55% {
+                transform: translate(-35px, -210px) scale(0.6);
+                opacity: 0.25;
+            }
+            70% {
+                transform: translate(25px, -270px) scale(1.3);
+                opacity: 0.7;
+            }
+            85% {
+                transform: translate(-15px, -330px) scale(0.8);
+                opacity: 0.4;
+            }
+            100% {
+                transform: translate(5px, -400px) scale(0.4);
+                opacity: 0.05;
+            }
+        }
+
+        /* ============ Coze 聊天浮窗适配 ============ */
+        /* 确保 Coze 按钮不被安全区域遮挡 */
+        .coze-webchat-container {
+            z-index: 100 !important;
+        }
+
+        /* ============ 响应式 ============ */
+        @media (max-width: 768px) {
+            .nebula-glow.glow-1 {
+                width: 250px;
+                height: 250px;
+                top: -60px;
+                left: -50px;
+            }
+            .nebula-glow.glow-2 {
+                width: 200px;
+                height: 200px;
+                bottom: -50px;
+                right: -40px;
+            }
+            .nebula-glow.glow-3 {
+                width: 150px;
+                height: 150px;
+                top: 45%;
+                left: 50%;
+            }
+            .cross-star-decoration.star-1 {
+                width: 30px;
+                height: 30px;
+                top: 5%;
+                right: 6%;
+            }
+            .cross-star-decoration.star-2 {
+                width: 22px;
+                height: 22px;
+                bottom: 10%;
+                left: 4%;
+            }
+            .cross-star-decoration.star-3 {
+                width: 16px;
+                height: 16px;
+                top: 30%;
+                left: 10%;
+            }
+            .title-brand {
+                top: 16px;
+                gap: 6px;
+            }
+            .title-brand .brand-text {
+                font-size: 12px;
+                letter-spacing: 2px;
+            }
+            .title-brand .brand-dot {
+                width: 5px;
+                height: 5px;
+            }
+            .floating-particle.p1,
+            .floating-particle.p2,
+            .floating-particle.p4,
+            .floating-particle.p5 {
+                animation-duration: 22s;
+            }
+            .floating-particle.p3 {
+                animation-duration: 20s;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .title-brand .brand-text {
+                font-size: 11px;
+                letter-spacing: 1.5px;
+            }
+            .nebula-glow {
+                filter: blur(50px);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ==================== 星空画布 ==================== -->
+    <canvas id="starCanvas"></canvas>
+
+    <!-- ==================== 星云光斑 ==================== -->
+    <div class="nebula-glow glow-1"></div>
+    <div class="nebula-glow glow-2"></div>
+    <div class="nebula-glow glow-3"></div>
+
+    <!-- ==================== 十字星装饰 ==================== -->
+    <div class="cross-star-decoration star-1">
+        <svg class="cross-star-svg" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <filter id="glow1">
+                    <feGaussianBlur stdDeviation="1.5" result="blur" />
+                    <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+            </defs>
+            <rect x="21" y="4" width="6" height="40" rx="3" fill="#d4c5f8" filter="url(#glow1)" opacity="0.9" />
+            <rect x="4" y="21" width="40" height="6" rx="3" fill="#d4c5f8" filter="url(#glow1)" opacity="0.9" />
+            <circle cx="24" cy="24" r="4" fill="#f5eeff" filter="url(#glow1)" />
+        </svg>
+    </div>
+    <div class="cross-star-decoration star-2">
+        <svg class="cross-star-svg" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <filter id="glow2">
+                    <feGaussianBlur stdDeviation="1" result="blur" />
+                    <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+            </defs>
+            <rect x="14" y="2" width="4" height="28" rx="2" fill="#c4b8f0" filter="url(#glow2)" opacity="0.8" />
+            <rect x="2" y="14" width="28" height="4" rx="2" fill="#c4b8f0" filter="url(#glow2)" opacity="0.8" />
+            <circle cx="16" cy="16" r="2.5" fill="#ede5ff" filter="url(#glow2)" />
+        </svg>
+    </div>
+    <div class="cross-star-decoration star-3">
+        <svg class="cross-star-svg" viewBox="0 0 22 22" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <filter id="glow3">
+                    <feGaussianBlur stdDeviation="0.8" result="blur" />
+                    <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+            </defs>
+            <rect x="9.5" y="1" width="3" height="20" rx="1.5" fill="#b8a8e8" filter="url(#glow3)" opacity="0.7" />
+            <rect x="1" y="9.5" width="20" height="3" rx="1.5" fill="#b8a8e8" filter="url(#glow3)" opacity="0.7" />
+            <circle cx="11" cy="11" r="1.8" fill="#e8dfff" filter="url(#glow3)" />
+        </svg>
+    </div>
+
+    <!-- ==================== 浮动光粒 ==================== -->
+    <div class="floating-particle p1"></div>
+    <div class="floating-particle p2"></div>
+    <div class="floating-particle p3"></div>
+    <div class="floating-particle p4"></div>
+    <div class="floating-particle p5"></div>
+
+    <!-- ==================== 顶部品牌标识 ==================== -->
+    <div class="title-brand">
+        <div class="brand-dot"></div>
+        <span class="brand-text">星 渊 模 拟 体</span>
+        <div class="brand-dot"></div>
+    </div>
+
+    <!-- ==================== PWA 安装引导层（可选） ==================== -->
+    <div id="pwa-install-prompt" style="display:none; position:fixed; bottom:20px; left:20px; right:20px; z-index:200; background:rgba(20,10,40,0.85); backdrop-filter:blur(20px); border-radius:20px; padding:18px; color:#d4cff0; box-shadow:0 0 30px rgba(100,70,180,0.4); border:1px solid rgba(180,150,240,0.3); text-align:center; font-size:15px; letter-spacing:1px;">
+        <span>✦ 添加到主屏幕，随时与星渊对话 ✦</span>
+        <button id="install-button" style="display:block; margin:12px auto 0; background:linear-gradient(135deg,#4a3080,#2d1b4e); border:none; color:#fff; padding:12px 28px; border-radius:30px; font-size:15px; letter-spacing:2px; cursor:pointer; box-shadow:0 0 15px rgba(160,120,240,0.5);">安装应用</button>
+        <button id="dismiss-prompt" style="display:block; margin:8px auto 0; background:transparent; border:none; color:#9b8ec4; font-size:13px; cursor:pointer;">稍后再说</button>
+    </div>
+
+    <!-- ==================== Coze ChatSDK ==================== -->
+    <script src="https://lf-cdn.coze.cn/obj/unpkg/flow-platform/chat-app-sdk/1.2.0-beta.19/libs/cn/index.js">
+    </script>
+    <script>
+        (function() {
+            // ==================== 星空粒子动画（保持不变） ====================
+            const canvas = document.getElementById('starCanvas');
+            const ctx = canvas.getContext('2d');
+            let width, height;
+            let particles = [];
+            const isMobile = window.innerWidth < 768;
+            const particleCount = isMobile ? 80 : 140;
+            const colorPool = [
+                { r: 180, g: 170, b: 230 },
+                { r: 140, g: 155, b: 220 },
+                { r: 200, g: 185, b: 235 },
+                { r: 220, g: 210, b: 240 },
+                { r: 160, g: 140, b: 210 },
+                { r: 120, g: 160, b: 215 },
+                { r: 230, g: 200, b: 240 },
+                { r: 190, g: 180, b: 225 },
+                { r: 240, g: 220, b: 245 },
+            ];
+
+            class StarParticle {
+                constructor() { this.reset(true); }
+                reset(initial = false) {
+                    if (initial) {
+                        this.x = Math.random() * width;
+                        this.y = Math.random() * height;
+                    } else {
+                        const edge = Math.floor(Math.random() * 4);
+                        switch (edge) {
+                            case 0: this.x = Math.random() * width; this.y = -10; break;
+                            case 1: this.x = width + 10; this.y = Math.random() * height; break;
+                            case 2: this.x = Math.random() * width; this.y = height + 10; break;
+                            case 3: this.x = -10; this.y = Math.random() * height; break;
+                        }
+                    }
+                    this.vx = (Math.random() - 0.5) * 0.35;
+                    this.vy = (Math.random() - 0.5) * 0.35 - 0.15;
+                    this.baseSize = Math.random() * 2.2 + 0.5;
+                    this.size = this.baseSize;
+                    const color = colorPool[Math.floor(Math.random() * colorPool.length)];
+                    this.color = color;
+                    this.baseOpacity = Math.random() * 0.7 + 0.2;
+                    this.opacity = this.baseOpacity;
+                    this.flickerSpeed = Math.random() * 0.02 + 0.005;
+                    this.flickerOffset = Math.random() * Math.PI * 2;
+                    this.flickerAmplitude = Math.random() * 0.35 + 0.1;
+                    this.glowSize = this.baseSize * (Math.random() * 3 + 2);
+                    this.glowOpacity = this.baseOpacity * 0.4;
+                }
+                update(frameCount) {
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    if (this.x < -20 || this.x > width + 20 || this.y < -20 || this.y > height + 20) {
+                        this.reset(false);
+                    }
+                    const flicker = Math.sin(frameCount * this.flickerSpeed + this.flickerOffset);
+                    this.opacity = Math.max(0.04, Math.min(1, this.baseOpacity + flicker * this.flickerAmplitude));
+                    this.size = this.baseSize * (0.85 + Math.abs(flicker) * 0.35);
+                    this.glowOpacity = this.opacity * 0.45;
+                }
+                draw(ctx) {
+                    const { r, g, b } = this.color;
+                    if (this.glowOpacity > 0.03) {
+                        const glowGrad = ctx.createRadialGradient(this.x, this.y, this.size * 0.3, this.x, this.y, this.glowSize);
+                        glowGrad.addColorStop(0, `rgba(${r},${g},${b},${this.glowOpacity})`);
+                        glowGrad.addColorStop(0.5, `rgba(${r},${g},${b},${this.glowOpacity * 0.4})`);
+                        glowGrad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+                        ctx.beginPath(); ctx.arc(this.x, this.y, this.glowSize, 0, Math.PI*2); ctx.fillStyle = glowGrad; ctx.fill();
+                    }
+                    if (this.opacity > 0.05) {
+                        ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+                        ctx.fillStyle = `rgba(${r+30},${g+25},${b+20},${this.opacity})`; ctx.fill();
+                        if (this.opacity > 0.55) {
+                            ctx.beginPath(); ctx.arc(this.x, this.y, this.size*0.35, 0, Math.PI*2);
+                            ctx.fillStyle = `rgba(255,250,255,${this.opacity*0.9})`; ctx.fill();
+                        }
+                    }
+                }
+            }
+
+            function resizeCanvas() { width = window.innerWidth; height = window.innerHeight; canvas.width = width; canvas.height = height; }
+            function initParticles() {
+                particles = [];
+                const count = window.innerWidth < 768 ? 80 : 140;
+                for (let i = 0; i < count; i++) particles.push(new StarParticle());
+            }
+            function animate() {
+                const frameCount = performance.now() / 1000;
+                ctx.clearRect(0, 0, width, height);
+                const dustGrad = ctx.createRadialGradient(width*0.55, height*0.45, 0, width*0.5, height*0.5, Math.max(width,height)*0.7);
+                dustGrad.addColorStop(0, 'rgba(30,20,55,0.15)'); dustGrad.addColorStop(0.5, 'rgba(15,10,35,0.06)'); dustGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = dustGrad; ctx.fillRect(0,0,width,height);
+                for (const p of particles) { p.update(frameCount); p.draw(ctx); }
+                requestAnimationFrame(animate);
+            }
+
+            resizeCanvas(); initParticles(); animate();
+            let resizeTimeout;
+            window.addEventListener('resize', () => { clearTimeout(resizeTimeout); resizeTimeout = setTimeout(() => { resizeCanvas(); initParticles(); }, 300); });
+
+            // ==================== PWA 安装逻辑 ====================
+            let deferredPrompt;
+            const installPrompt = document.getElementById('pwa-install-prompt');
+            const installButton = document.getElementById('install-button');
+            const dismissButton = document.getElementById('dismiss-prompt');
+
+            // 监听 beforeinstallprompt 事件
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                // 显示安装引导
+                installPrompt.style.display = 'block';
+            });
+
+            // 安装按钮点击
+            installButton.addEventListener('click', async () => {
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    const { outcome } = await deferredPrompt.userChoice;
+                    console.log(`用户安装结果: ${outcome}`);
+                    deferredPrompt = null;
+                }
+                installPrompt.style.display = 'none';
+                // 记录用户已选择（避免重复弹出）
+                localStorage.setItem('pwa-prompt-dismissed', 'true');
+            });
+
+            // 关闭提示
+            dismissButton.addEventListener('click', () => {
+                installPrompt.style.display = 'none';
+                localStorage.setItem('pwa-prompt-dismissed', 'true');
+            });
+
+            // 如果用户已经安装或关闭过，不再显示
+            if (localStorage.getItem('pwa-prompt-dismissed') === 'true') {
+                installPrompt.style.display = 'none';
+            }
+
+            // 检测是否已在独立模式（已安装）
+            if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+                installPrompt.style.display = 'none';
+            }
+
+            // ==================== Coze ChatSDK 初始化 ====================
+            try {
+                new CozeWebSDK.WebChatClient({
+                    config: {
+                        bot_id: '7639641853209853987',
+                    },
+                    componentProps: {
+                        title: '星渊模拟体',
+                    },
+                    auth: {
+                        type: 'token',
+                        token: 'pat_fBjSumTrvg1JodDEAkqqxk17WhGNkrMyHnV4h9uG6LRn2xbMw6Fu4bkNT1wUaizB',
+                        onRefreshToken: function() {
+                            return 'pat_fBjSumTrvg1JodDEAkqqxk17WhGNkrMyHnV4h9uG6LRn2xbMw6Fu4bkNT1wUaizB';
+                        }
+                    }
+                });
+                console.log('✦ 星渊模拟体 · PWA 模式已就绪 ✦');
+            } catch (e) {
+                console.error('星渊模拟体初始化失败:', e);
+            }
+
+            // ==================== 注册 Service Worker（离线缓存核心） ====================
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('/sw.js').then(registration => {
+                        console.log('Service Worker 注册成功:', registration.scope);
+                    }).catch(err => {
+                        console.log('Service Worker 注册失败:', err);
+                    });
+                });
+            }
+        })();
+    </script>
+</body>
+</html>
